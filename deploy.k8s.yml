@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: travelplan-deployment
+  labels:
+    app.kubernetes.io/name: travelplan
+    app.kubernetes.io/version: "0.1.0"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: travelplan
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: travelplan
+        app.kubernetes.io/version: "0.1.0"
+    spec:
+      containers:
+      - name: travelplan
+        image: docker.io/library/travelplan:latest
+        imagePullPolicy: Never
+        ports:
+          - containerPort: 8501
+            name: streamlit-app
+            protocol: TCP
+        envFrom:
+          - secretRef:
+              name: travelplan-secrets
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: travelplan-service
+  labels:
+    app.kubernetes.io/name: travelplan
+spec:
+  type: NodePort  # Explicitly set - use LoadBalancer or NodePort for external access
+  selector:
+    app.kubernetes.io/name: travelplan
+  ports:
+    - protocol: TCP
+      port: 8501
+      targetPort: 8501
+      nodePort: 32002
+      name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: travelplan-ingress
+  labels:
+    app.kubernetes.io/name: travelplan
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: travelplan.ludologico.com.br
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: travelplan-service
+            port:
+              number: 8501
